@@ -28,7 +28,6 @@ import { ToastService } from '../../services/toast.service';
           class="input-cedula"
           autocomplete="off">
 
-      <!-- Teclado numérico -->
       <div class="teclado-numerico">
         <button
             *ngFor="let numero of numeros"
@@ -196,36 +195,13 @@ export class ValidarIngresoComponent implements AfterViewInit {
     this.enfocarInput();
   }
 
-  /**
-   * FORMATO 1:
-   * Cédula de 10 dígitos entre paréntesis.
-   * Ejemplo: (0066923587) -> 66923587
-   *
-   * FORMATO 2:
-   * Código nuevo que comienza con 020341...B.
-   * La cédula aparece después de 13341515.
-   * Ejemplo: 133415150066923587SUAREZ
-   * Resultado: 66923587
-   *
-   * FORMATO 3:
-   * Código antiguo que comienza con A010100.
-   * Extrae las posiciones 9 a 18.
-   *
-   * FORMATO 4:
-   * Código que comienza con 0 + 10 dígitos + B.
-   * Ejemplo: 01031460915B -> 1031460915
-   *
-   * DIGITACIÓN MANUAL:
-   * Acepta una cédula escrita únicamente con números.
-   *
-   * En todos los formatos se eliminan los ceros iniciales.
-   */
   private extraerCedula(texto: string): string {
     const textoLimpio = texto
         .trim()
         .replace(/^[="'“”]+/, '');
 
-    // FORMATO 1: diez dígitos entre paréntesis.
+    // FORMATO 1: cédula de 10 dígitos entre paréntesis.
+    // Ejemplo: (0066923587) -> 66923587
     const formatoUno = textoLimpio.match(/\((\d{10})\)/);
 
     if (formatoUno) {
@@ -233,9 +209,11 @@ export class ValidarIngresoComponent implements AfterViewInit {
     }
 
     // FORMATO 2: código 020341...B.
-    // Busca la cédula después del identificador 13341515.
+    // Busca la cédula después de 13341515.
+    // Acepta cédulas de diferentes longitudes.
+    // Ejemplo: 13341515785458MORENO -> 785458
     const formatoDos = textoLimpio.match(
-        /^020341\d+B[\s\S]*?13341515(\d{10})/
+        /^020341\d+B[\s\S]*?13341515(\d+)(?=[A-Z\s])/
     );
 
     if (formatoDos) {
@@ -243,6 +221,7 @@ export class ValidarIngresoComponent implements AfterViewInit {
     }
 
     // FORMATO 3: código antiguo A010100.
+    // Extrae las posiciones 9 a 18.
     if (textoLimpio.startsWith('A010100')) {
       const fragmento = textoLimpio.slice(8, 18);
 
@@ -251,20 +230,20 @@ export class ValidarIngresoComponent implements AfterViewInit {
       }
     }
 
-    // FORMATO 4: cero + diez dígitos + B.
-    // Ejemplo: 01031460915B -> 1031460915.
+    // FORMATO 4: cero + 10 dígitos + B.
+    // Ejemplo: 01031460915B -> 1031460915
     const formatoCuatro = textoLimpio.match(/^0(\d{10})B/);
 
     if (formatoCuatro) {
       return formatoCuatro[1].replace(/^0+/, '');
     }
 
-    // DIGITACIÓN MANUAL: solo números.
+    // DIGITACIÓN MANUAL: aceptar únicamente números.
+    // No extraer números arbitrarios de un código desconocido.
     if (/^\d+$/.test(textoLimpio)) {
       return textoLimpio.replace(/^0+/, '');
     }
 
-    // Si no coincide con ningún formato, no enviar una cédula incorrecta.
     return '';
   }
 

@@ -197,28 +197,75 @@ export class ValidarIngresoComponent implements AfterViewInit {
   }
 
   /**
-   * Extrae los caracteres de las posiciones 9 a 18
-   * cuando se recibe el texto completo del código de barras.
+   * FORMATO 1:
+   * Cédula de 10 dígitos entre paréntesis.
+   * Ejemplo: (0066923587) -> 66923587
    *
-   * Si se digita manualmente, conserva solamente los números.
-   * En ambos casos elimina los ceros iniciales.
+   * FORMATO 2:
+   * Código nuevo que comienza con 020341...B.
+   * La cédula aparece después de 13341515.
+   * Ejemplo: 133415150066923587SUAREZ
+   * Resultado: 66923587
+   *
+   * FORMATO 3:
+   * Código antiguo que comienza con A010100.
+   * Extrae las posiciones 9 a 18.
+   *
+   * FORMATO 4:
+   * Código que comienza con 0 + 10 dígitos + B.
+   * Ejemplo: 01031460915B -> 1031460915
+   *
+   * DIGITACIÓN MANUAL:
+   * Acepta una cédula escrita únicamente con números.
+   *
+   * En todos los formatos se eliminan los ceros iniciales.
    */
   private extraerCedula(texto: string): string {
-    const textoLimpio = texto.trim().replace(/^[="'“”]+/, '');
+    const textoLimpio = texto
+        .trim()
+        .replace(/^[="'“”]+/, '');
 
-    // Lectura completa del código de barras.
-    if (textoLimpio.length >= 18) {
-      const fragmento = textoLimpio.slice(8, 18);
+    // FORMATO 1: diez dígitos entre paréntesis.
+    const formatoUno = textoLimpio.match(/\((\d{10})\)/);
 
-      return fragmento
-          .replace(/\D/g, '')
-          .replace(/^0+/, '');
+    if (formatoUno) {
+      return formatoUno[1].replace(/^0+/, '');
     }
 
-    // Cédula digitada manualmente o ingresada con el teclado.
-    return textoLimpio
-        .replace(/\D/g, '')
-        .replace(/^0+/, '');
+    // FORMATO 2: código 020341...B.
+    // Busca la cédula después del identificador 13341515.
+    const formatoDos = textoLimpio.match(
+        /^020341\d+B[\s\S]*?13341515(\d{10})/
+    );
+
+    if (formatoDos) {
+      return formatoDos[1].replace(/^0+/, '');
+    }
+
+    // FORMATO 3: código antiguo A010100.
+    if (textoLimpio.startsWith('A010100')) {
+      const fragmento = textoLimpio.slice(8, 18);
+
+      if (/^\d{10}$/.test(fragmento)) {
+        return fragmento.replace(/^0+/, '');
+      }
+    }
+
+    // FORMATO 4: cero + diez dígitos + B.
+    // Ejemplo: 01031460915B -> 1031460915.
+    const formatoCuatro = textoLimpio.match(/^0(\d{10})B/);
+
+    if (formatoCuatro) {
+      return formatoCuatro[1].replace(/^0+/, '');
+    }
+
+    // DIGITACIÓN MANUAL: solo números.
+    if (/^\d+$/.test(textoLimpio)) {
+      return textoLimpio.replace(/^0+/, '');
+    }
+
+    // Si no coincide con ningún formato, no enviar una cédula incorrecta.
+    return '';
   }
 
   agregarNumero(numero: string): void {
@@ -252,7 +299,7 @@ export class ValidarIngresoComponent implements AfterViewInit {
 
     if (!numeroCedula) {
       this.toastService.error(
-          'Ingrese o escanee un número de cédula válido.'
+          'No se encontró una cédula válida. Verifique el escaneo o digite el número.'
       );
 
       this.cedula = '';

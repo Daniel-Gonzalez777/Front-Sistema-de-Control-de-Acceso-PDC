@@ -1,4 +1,3 @@
-
 import { Component, ElementRef, ViewChild, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -195,29 +194,41 @@ export class ValidarIngresoComponent implements AfterViewInit {
     this.enfocarInput();
   }
 
+  private quitarCeros(numero: string): string {
+    return numero.replace(/^0+/, '');
+  }
+
+  // Una cédula nunca pasa de 10 dígitos. Si algo más largo llega hasta aquí,
+  // es una lectura mal armada: se rechaza en vez de consultar un número raro.
+  private validarLongitud(numero: string): string {
+    return /^\d{1,10}$/.test(numero) ? numero : '';
+  }
+
   private extraerCedula(texto: string): string {
-    const textoLimpio = texto
-        .trim()
-        .replace(/^[="'“”]+/, '');
+    // Ignora al inicio espacios, caracteres de control (algunos lectores los
+    // anteponen) y comillas/igual (cuando el texto pasa por una hoja de cálculo).
+    const textoLimpio = texto.replace(/^[\s\u0000-\u001f\u007f="'“”]+/, '');
 
     // FORMATO 1: cédula de 10 dígitos entre paréntesis.
     // Ejemplo: (0066923587) -> 66923587
     const formatoUno = textoLimpio.match(/\((\d{10})\)/);
 
     if (formatoUno) {
-      return formatoUno[1].replace(/^0+/, '');
+      return this.validarLongitud(this.quitarCeros(formatoUno[1]));
     }
 
     // FORMATO 2: código 020341...B.
-    // Busca la cédula después de 13341515.
+    // Busca la cédula después de 13341515 y toma todos los dígitos seguidos.
+    // No exige qué letra viene después: un apellido que empiece con Á, Ñ o con
+    // un carácter raro (el lector cambia LONDOÑO por LONDOO) no debe fallar.
     // Acepta cédulas de diferentes longitudes.
     // Ejemplo: 13341515785458MORENO -> 785458
     const formatoDos = textoLimpio.match(
-        /^020341\d+B[\s\S]*?13341515(\d+)(?=[A-Z\s])/
+        /^020341\d+B[\s\S]*?13341515(\d+)/
     );
 
     if (formatoDos) {
-      return formatoDos[1].replace(/^0+/, '');
+      return this.validarLongitud(this.quitarCeros(formatoDos[1]));
     }
 
     // FORMATO 3: código antiguo A010100.
@@ -226,7 +237,7 @@ export class ValidarIngresoComponent implements AfterViewInit {
       const fragmento = textoLimpio.slice(8, 18);
 
       if (/^\d{10}$/.test(fragmento)) {
-        return fragmento.replace(/^0+/, '');
+        return this.validarLongitud(this.quitarCeros(fragmento));
       }
     }
 
@@ -235,13 +246,16 @@ export class ValidarIngresoComponent implements AfterViewInit {
     const formatoCuatro = textoLimpio.match(/^0(\d{10})B/);
 
     if (formatoCuatro) {
-      return formatoCuatro[1].replace(/^0+/, '');
+      return this.validarLongitud(this.quitarCeros(formatoCuatro[1]));
     }
 
-    // DIGITACIÓN MANUAL: aceptar únicamente números.
+    // DIGITACIÓN MANUAL: solo números, tolerando puntos y espacios
+    // (por ejemplo 52.345.678).
     // No extraer números arbitrarios de un código desconocido.
-    if (/^\d+$/.test(textoLimpio)) {
-      return textoLimpio.replace(/^0+/, '');
+    if (/^[\d.\s]+$/.test(textoLimpio)) {
+      return this.validarLongitud(
+          this.quitarCeros(textoLimpio.replace(/\D/g, ''))
+      );
     }
 
     return '';

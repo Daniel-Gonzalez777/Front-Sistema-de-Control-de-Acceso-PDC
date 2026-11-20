@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, AfterViewInit } from '@angular/core';
+import { Component, ElementRef, ViewChild, AfterViewInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IngresoService } from '../../services/ingreso.service';
@@ -22,6 +22,7 @@ import { ToastService } from '../../services/toast.service';
           type="text"
           placeholder="Número de cédula"
           [(ngModel)]="cedula"
+          (keydown)="detectarEscaner($event)"
           (keyup.enter)="validar()"
           [disabled]="buscando"
           class="input-cedula"
@@ -170,11 +171,16 @@ import { ToastService } from '../../services/toast.service';
     }
   `]
 })
-export class ValidarIngresoComponent implements AfterViewInit {
+export class ValidarIngresoComponent implements AfterViewInit, OnDestroy {
 
   cedula = '';
   resultado: ResultadoValidacion | null = null;
   buscando = false;
+
+  // Detección de lectores que escriben como teclado, pero no envían Enter.
+  private ultimaTecla = 0;
+  private teclasRapidas = 0;
+  private temporizadorEscaner: ReturnType<typeof setTimeout> | null = null;
 
   numeros = [
     '1', '2', '3',
@@ -192,6 +198,59 @@ export class ValidarIngresoComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     this.enfocarInput();
+  }
+
+  ngOnDestroy(): void {
+    this.cancelarTemporizadorEscaner();
+  }
+
+  /**
+   * Los lectores tipo teclado envían los caracteres en muy poco tiempo.
+   * Si detectamos una secuencia rápida, esperamos a que termine el escaneo
+   * y validamos automáticamente, sin exigir que el lector envíe Enter.
+   */
+  detectarEscaner(evento: KeyboardEvent): void {
+    if (this.buscando || evento.key.length !== 1 ||
+        evento.ctrlKey || evento.altKey || evento.metaKey) {
+      return;
+    }
+
+    const ahora = Date.now();
+    const diferencia = ahora - this.ultimaTecla;
+
+    // Cinco caracteres consecutivos con intervalos cortos indican un escáner.
+    if (diferencia > 0 && diferencia <= 80) {
+      this.teclasRapidas++;
+    } else {
+      this.teclasRapidas = 1;
+    }
+
+    this.ultimaTecla = ahora;
+
+    if (this.teclasRapidas >= 5) {
+      this.cancelarTemporizadorEscaner();
+
+      // Se reinicia con cada carácter para esperar al final de la lectura.
+      this.temporizadorEscaner = setTimeout(() => {
+        this.temporizadorEscaner = null;
+
+        // Solo valida si ya se pudo extraer una cédula completa y válida.
+        // Así no se borra una lectura que todavía esté incompleta.
+        if (!this.buscando && this.extraerCedula(this.cedula)) {
+          this.validar();
+        }
+
+        this.teclasRapidas = 0;
+        this.ultimaTecla = 0;
+      }, 400);
+    }
+  }
+
+  private cancelarTemporizadorEscaner(): void {
+    if (this.temporizadorEscaner !== null) {
+      clearTimeout(this.temporizadorEscaner);
+      this.temporizadorEscaner = null;
+    }
   }
 
   private quitarCeros(numero: string): string {
@@ -286,6 +345,10 @@ export class ValidarIngresoComponent implements AfterViewInit {
   }
 
   validar(): void {
+    this.cancelarTemporizadorEscaner();
+    this.teclasRapidas = 0;
+    this.ultimaTecla = 0;
+
     if (this.buscando) return;
 
     const numeroCedula = this.extraerCedula(this.cedula);

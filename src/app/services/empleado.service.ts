@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Empleado } from '../models/empleado.model';
+import { ResultadoCarga } from '../models/resultado-carga.model';
 import { API_BASE } from './api-base';
 
 @Injectable({ providedIn: 'root' })
@@ -32,5 +33,13 @@ export class EmpleadoService {
 
   eliminar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
+  // Sube el Excel con la lista de empleados de un concesionario (multipart/form-data).
+  cargarLista(concesionarioId: number, archivo: File): Observable<ResultadoCarga> {
+    const formData = new FormData();
+    formData.append('archivo', archivo);
+    formData.append('concesionarioId', concesionarioId.toString());
+    return this.http.post<ResultadoCarga>(`${this.url}/cargar-lista`, formData);
   }
 }

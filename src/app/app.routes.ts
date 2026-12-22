@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { ValidarIngresoComponent } from './pages/validar-ingreso/validar-ingreso.component';
 import { ConcesionariosComponent } from './pages/concesionarios/concesionarios.component';
 import { EmpleadosComponent } from './pages/empleados/empleados.component';
-import { AfiliacionesComponent } from './pages/afiliaciones/afiliaciones.component';
 import { VisitasComponent } from './pages/visitas/visitas.component';
 import { HistorialComponent } from './pages/historial/historial.component';
 import { HistorialVisitasComponent } from './pages/historial-visitas/historial-visitas.component';
@@ -20,7 +19,6 @@ export const routes: Routes = [
   { path: 'historial-visitas', component: HistorialVisitasComponent },
 
   // Exclusivas de Admin.
-  { path: 'afiliaciones', component: AfiliacionesComponent, canActivate: [authGuard], data: { roles: ['ADMIN'] } },
   { path: 'empleados', component: EmpleadosComponent, canActivate: [authGuard], data: { roles: ['ADMIN'] } },
   { path: 'concesionarios', component: ConcesionariosComponent, canActivate: [authGuard], data: { roles: ['ADMIN'] } },
   { path: 'calendario', component: CalendarioComponent, canActivate: [authGuard], data: { roles: ['ADMIN'] } },

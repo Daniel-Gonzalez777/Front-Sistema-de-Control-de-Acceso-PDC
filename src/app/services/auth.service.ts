@@ -60,7 +60,7 @@ export class AuthService {
   // directo a una pantalla exclusiva de Admin para confirmar que sí quedó
   // autenticado.
   rutaInicioSegunRol(): string {
-    return '/afiliaciones';
+    return '/concesionarios';
   }
 
   private guardarSesion(sesion: SesionUsuario): void {

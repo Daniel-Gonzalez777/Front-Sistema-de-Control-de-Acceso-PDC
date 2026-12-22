@@ -25,4 +25,14 @@ export class ConcesionarioService {
   eliminar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
+
+  // ARL del concesionario (solo Admin). Activar lo deja vigente hasta el próximo
+  // día límite de pago según el NIT; el backend calcula la fecha.
+  activarArl(id: number): Observable<Concesionario> {
+    return this.http.post<Concesionario>(`${this.url}/${id}/arl/activar`, {});
+  }
+
+  desactivarArl(id: number): Observable<Concesionario> {
+    return this.http.post<Concesionario>(`${this.url}/${id}/arl/desactivar`, {});
+  }
 }

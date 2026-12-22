@@ -27,7 +27,6 @@ import { AuthService } from './services/auth.service';
 
         <!-- Exclusivas de Admin: solo aparecen con sesión iniciada. -->
         <ng-container *ngIf="authService.estaAutenticado()">
-          <a routerLink="/afiliaciones" routerLinkActive="active">Afiliaciones</a>
           <a routerLink="/empleados" routerLinkActive="active">Empleados</a>
           <a routerLink="/concesionarios" routerLinkActive="active">Concesionarios</a>
           <a routerLink="/calendario" routerLinkActive="active">Calendario</a>

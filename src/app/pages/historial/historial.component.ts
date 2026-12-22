@@ -11,17 +11,15 @@ import { RegistroIngresoEmpleado } from '../../models/registro-ingreso.model';
     <div class="card">
       <h2>Empleados dentro del Parque ahora mismo</h2>
       <table>
-        <thead><tr><th>Cédula</th><th>Nombre</th><th>Empresa</th><th>Cargo</th><th>Área</th><th>Hora de ingreso</th></tr></thead>
+        <thead><tr><th>Cédula</th><th>Nombre</th><th>Empresa</th><th>Hora de ingreso</th></tr></thead>
         <tbody>
         <tr *ngFor="let r of dentro">
           <td>{{ r.cedulaConsultada }}</td>
           <td>{{ r.empleado?.nombre || '—' }}</td>
           <td>{{ r.empleado?.concesionario?.nombre || '—' }}</td>
-          <td>{{ r.empleado?.cargo || '—' }}</td>
-          <td>{{ r.empleado?.area || '—' }}</td>
           <td>{{ r.fechaHora | date:'short' }}</td>
         </tr>
-        <tr *ngIf="!dentro.length"><td colspan="6">No hay nadie registrado como "dentro" en este momento.</td></tr>
+        <tr *ngIf="!dentro.length"><td colspan="4">No hay nadie registrado como "dentro" en este momento.</td></tr>
         </tbody>
       </table>
     </div>

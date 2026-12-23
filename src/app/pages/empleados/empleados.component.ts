@@ -27,7 +27,7 @@ import { ResultadoCarga } from '../../models/resultado-carga.model';
         </div>
         <div>
           <label>Concesionario</label>
-          <select name="concesionarioId" [(ngModel)]="concesionarioId" required>
+          <select name="concesionarioId" [(ngModel)]="concesionarioId" [disabled]="!!editandoId" required>
             <option [ngValue]="null" disabled>Seleccione...</option>
             <option *ngFor="let c of concesionarios" [ngValue]="c.id">{{ c.nombre }}</option>
           </select>
@@ -44,6 +44,9 @@ import { ResultadoCarga } from '../../models/resultado-carga.model';
           <button type="button" class="secondary" *ngIf="editandoId" (click)="cancelarEdicion()">Cancelar</button>
         </div>
       </form>
+      <p class="ayuda" *ngIf="editandoId">
+        Para pasar al empleado a otro concesionario usa el botón «Cambiar de concesionario» de la tabla.
+      </p>
     </div>
 
     <!-- CARGA MASIVA: lista de empleados de un concesionario -->
@@ -118,6 +121,33 @@ import { ResultadoCarga } from '../../models/resultado-carga.model';
         Selecciona un concesionario para ver su lista de empleados.
       </div>
 
+      <!-- CAMBIAR DE CONCESIONARIO -->
+      <div *ngIf="empleadoACambiar" class="panel-cambio">
+        <h3>Cambiar de concesionario</h3>
+        <p class="ayuda">
+          <strong>{{ empleadoACambiar.nombre }}</strong> ({{ empleadoACambiar.cedula }}) pertenece hoy a
+          <strong>{{ nombreConcesionario(empleadoACambiar) }}</strong>. Al moverlo, podrá ingresar según el ARL de su
+          nuevo concesionario, y sus ingresos recientes quedarán en el calendario del nuevo.
+        </p>
+        <form class="inline-form" (ngSubmit)="confirmarCambio()">
+          <div>
+            <label>Nuevo concesionario</label>
+            <select name="destinoConcesionarioId" [(ngModel)]="destinoConcesionarioId" required>
+              <option [ngValue]="null" disabled>Seleccione...</option>
+              <option *ngFor="let c of destinosPosibles()" [ngValue]="c.id">
+                {{ c.nombre }}{{ c.activo ? '' : ' (inactivo)' }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <button type="submit" [disabled]="!destinoConcesionarioId || cambiando">
+              {{ cambiando ? 'Moviendo...' : 'Confirmar cambio' }}
+            </button>
+            <button type="button" class="secondary" (click)="cancelarCambio()">Cancelar</button>
+          </div>
+        </form>
+      </div>
+
       <table *ngIf="filtroConcesionarioId">
         <thead>
         <tr><th>Cédula</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr>
@@ -134,6 +164,7 @@ import { ResultadoCarga } from '../../models/resultado-carga.model';
           <td class="acciones">
             <ng-container *ngIf="esAdmin">
               <button (click)="editar(e)">Editar</button>
+              <button class="secondary" (click)="abrirCambio(e)">Cambiar de concesionario</button>
             </ng-container>
             <span *ngIf="!esAdmin">—</span>
           </td>
@@ -144,6 +175,15 @@ import { ResultadoCarga } from '../../models/resultado-carga.model';
     </div>
   `,
   styles: [`
+    .panel-cambio {
+      border: 1px solid #e3d9cc;
+      border-left: 4px solid #D3131C;
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      background: #fffaf5;
+    }
+    .panel-cambio h3 { margin: 0 0 6px 0; font-size: 16px; }
     .resumen-carga { margin-top: 16px; }
     .resumen-badges { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 
@@ -178,6 +218,11 @@ export class EmpleadosComponent implements OnInit {
   form: { cedula: string; nombre: string; activo: boolean } = {
     cedula: '', nombre: '', activo: true
   };
+
+  // Cambio de concesionario
+  empleadoACambiar: Empleado | null = null;
+  destinoConcesionarioId: number | null = null;
+  cambiando = false;
 
   // Carga masiva por Excel
   concesionarioIdCarga: number | null = null;
@@ -258,6 +303,56 @@ export class EmpleadosComponent implements OnInit {
     this.editandoId = null;
     this.concesionarioId = null;
     this.form = { cedula: '', nombre: '', activo: true };
+  }
+
+  // ---------------- Cambiar de concesionario ----------------
+
+  private idConcesionarioDe(e: Empleado): number | null {
+    return (e.concesionario as { id?: number })?.id ?? null;
+  }
+
+  nombreConcesionario(e: Empleado): string {
+    const id = this.idConcesionarioDe(e);
+    return this.concesionarios.find(c => c.id === id)?.nombre ?? '—';
+  }
+
+  // Todos los concesionarios menos el actual del empleado.
+  destinosPosibles(): Concesionario[] {
+    const actual = this.empleadoACambiar ? this.idConcesionarioDe(this.empleadoACambiar) : null;
+    return this.concesionarios.filter(c => c.id !== actual);
+  }
+
+  abrirCambio(e: Empleado): void {
+    this.empleadoACambiar = e;
+    this.destinoConcesionarioId = null;
+  }
+
+  cancelarCambio(): void {
+    this.empleadoACambiar = null;
+    this.destinoConcesionarioId = null;
+  }
+
+  confirmarCambio(): void {
+    const empleado = this.empleadoACambiar;
+    if (!empleado?.id || !this.destinoConcesionarioId) return;
+
+    const destino = this.concesionarios.find(c => c.id === this.destinoConcesionarioId);
+    const origen = this.nombreConcesionario(empleado);
+    if (!confirm(`¿Mover a "${empleado.nombre}" de "${origen}" a "${destino?.nombre}"?`)) return;
+
+    this.cambiando = true;
+    this.empleadoService.cambiarConcesionario(empleado.id, this.destinoConcesionarioId).subscribe({
+      next: () => {
+        this.cambiando = false;
+        this.toastService.exito(`${empleado.nombre} ahora pertenece a ${destino?.nombre}.`);
+        this.cancelarCambio();
+        this.cargar();   // el empleado sale de la lista del concesionario anterior
+      },
+      error: (err) => {
+        this.cambiando = false;
+        this.toastService.error('No se pudo cambiar de concesionario: ' + (err.error?.message || err.message));
+      }
+    });
   }
 
   onArchivoSeleccionado(evento: Event): void {

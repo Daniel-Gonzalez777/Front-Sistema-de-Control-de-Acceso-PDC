@@ -31,6 +31,11 @@ export class EmpleadoService {
     return this.http.put<Empleado>(`${this.url}/${id}`, e);
   }
 
+  // Mueve al empleado a otro concesionario (solo Admin).
+  cambiarConcesionario(id: number, concesionarioId: number): Observable<Empleado> {
+    return this.http.post<Empleado>(`${this.url}/${id}/cambiar-concesionario`, { concesionarioId });
+  }
+
   eliminar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
   }

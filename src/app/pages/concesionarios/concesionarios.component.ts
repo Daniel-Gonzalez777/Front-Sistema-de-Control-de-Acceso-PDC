@@ -11,6 +11,47 @@ import { AuthService } from '../../services/auth.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
+    <!-- PANEL DE ESTADO DEL ARL (solo Admin) -->
+    <div class="card" *ngIf="esAdmin && concesionarios.length">
+      <h2>Estado del ARL</h2>
+      <div class="resumen-arl">
+        <span class="badge" [class.no]="sinArl.length > 0" [class.ok]="sinArl.length === 0">
+          {{ sinArl.length }} sin ARL activa
+        </span>
+        <span class="badge ok">{{ vigentes }} con ARL vigente</span>
+      </div>
+
+      <!-- Concesionarios que hoy no pueden ingresar, con botón para activarlos -->
+      <ul class="alertas-arl" *ngIf="sinArl.length">
+        <li *ngFor="let c of sinArl" class="alerta no">
+          <span><strong>{{ c.nombre }}</strong> —
+            {{ c.arlVigenteHasta ? 'ARL vencida el ' + formatearFecha(c.arlVigenteHasta) : 'ARL sin activar' }}</span>
+          <button (click)="activarArl(c)"
+                  [disabled]="procesandoId === c.id || !!motivoNoSePuedeActivar(c)"
+                  [title]="motivoNoSePuedeActivar(c)">Activar ARL</button>
+        </li>
+      </ul>
+
+      <!-- Próximos ARL en desactivarse, del más cercano al más lejano -->
+      <h3 class="subtitulo-arl" *ngIf="proximosVencimientos.length">Próximos en vencer</h3>
+      <ul class="alertas-arl" *ngIf="proximosVencimientos.length">
+        <li *ngFor="let c of proximosVencimientos; let i = index"
+            class="alerta"
+            [class.aviso]="diasRestantes(c) <= DIAS_AVISO">
+          <span><strong>{{ c.nombre }}</strong> — se desactiva el {{ formatearFecha(c.arlVigenteHasta) }}</span>
+          <span class="dias-restantes">{{ textoDias(diasRestantes(c)) }}</span>
+        </li>
+      </ul>
+      <p class="ayuda" *ngIf="masVencimientos > 0">… y {{ masVencimientos }} más con fechas posteriores.</p>
+      <p class="ayuda" *ngIf="!proximosVencimientos.length && !sinArl.length">
+        No hay ningún ARL activo todavía.
+      </p>
+      <p class="ayuda" *ngIf="proximosVencimientos.length">
+        El ARL se vuelve a activar con el botón el día límite de pago, una vez pagado. Se marca en amarillo cuando
+        faltan {{ DIAS_AVISO }} días o menos. (Solo se cuentan los concesionarios activos.)
+      </p>
+    </div>
+
     <div class="card">
       <h2>{{ editandoId ? 'Editar concesionario' : 'Nuevo concesionario' }}</h2>
       <form class="inline-form" (ngSubmit)="guardar()" #f="ngForm">
@@ -89,6 +130,16 @@ import { AuthService } from '../../services/auth.service';
     </div>
   `,
   styles: [`
+    .resumen-arl { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .subtitulo-arl { margin: 14px 0 6px 0; font-size: 14px; }
+    .dias-restantes { font-weight: 600; white-space: nowrap; }
+    .alertas-arl { list-style: none; padding: 0; margin: 10px 0 0 0; }
+    .alerta {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 8px 12px; margin-bottom: 6px; border-radius: 6px; border-left: 4px solid #ccc;
+    }
+    .alerta.no { background: #FBE5E4; border-left-color: #A3201A; }
+    .alerta.aviso { background: #FFF8E8; border-left-color: #C98A00; }
     .detalle-arl {
       margin-top: 4px;
       font-size: 12px;
@@ -103,6 +154,14 @@ export class ConcesionariosComponent implements OnInit {
 
   // Id del concesionario al que se le está activando/desactivando el ARL (evita doble clic).
   procesandoId: number | null = null;
+
+  // Panel de ARL: se avisa cuando faltan este número de días (o menos) para que se desactive.
+  readonly DIAS_AVISO = 3;
+  readonly MAX_VENCIMIENTOS_VISIBLES = 5;
+  sinArl: Concesionario[] = [];                 // activos sin ARL vigente (nunca activada o vencida)
+  proximosVencimientos: Concesionario[] = [];   // los que se desactivan primero (máx. 5), con fecha y días
+  masVencimientos = 0;                          // cuántos más hay además de los mostrados
+  vigentes = 0;                                 // activos con ARL vigente
 
   private readonly MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -122,7 +181,44 @@ export class ConcesionariosComponent implements OnInit {
   }
 
   cargar(): void {
-    this.concesionarioService.listar().subscribe(data => this.concesionarios = data);
+    this.concesionarioService.listar().subscribe(data => {
+      // Lo más urgente primero: sin ARL, luego por vencer, luego el resto y al final los inactivos.
+      this.concesionarios = [...data].sort((a, b) =>
+          this.prioridad(a) - this.prioridad(b) || a.nombre.localeCompare(b.nombre));
+      this.recalcularPanel();
+    });
+  }
+
+  private prioridad(c: Concesionario): number {
+    if (!c.activo) return 3;
+    if (!c.arlActiva) return 0;
+    return this.diasRestantes(c) <= this.DIAS_AVISO ? 1 : 2;
+  }
+
+  private recalcularPanel(): void {
+    const activos = this.concesionarios.filter(c => c.activo);
+    this.sinArl = activos.filter(c => !c.arlActiva);
+
+    const conArl = activos
+        .filter(c => c.arlActiva)
+        .sort((a, b) => this.diasRestantes(a) - this.diasRestantes(b) || a.nombre.localeCompare(b.nombre));
+    this.vigentes = conArl.length;
+    this.proximosVencimientos = conArl.slice(0, this.MAX_VENCIMIENTOS_VISIBLES);
+    this.masVencimientos = Math.max(0, conArl.length - this.MAX_VENCIMIENTOS_VISIBLES);
+  }
+
+  // Días que faltan para que se desactive el ARL (0 = hoy, 1 = mañana...).
+  diasRestantes(c: Concesionario): number {
+    if (!c.arlVigenteHasta) return Number.MAX_SAFE_INTEGER;
+    const [anio, mes, dia] = c.arlVigenteHasta.split('-').map(Number);
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    return Math.round((new Date(anio, mes - 1, dia).getTime() - hoy.getTime()) / 86400000);
+  }
+
+  textoDias(n: number): string {
+    if (n <= 0) return 'vence hoy';
+    return n === 1 ? 'vence mañana' : `vence en ${n} días`;
   }
 
   guardar(): void {

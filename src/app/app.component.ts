@@ -19,9 +19,10 @@ import { AuthService } from './services/auth.service';
       </div>
 
       <nav>
-        <!-- Las 4 pantallas públicas: siempre visibles, sin login. -->
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">Validar ingreso</a>
-        <a routerLink="/visitas" routerLinkActive="active">Visitantes</a>
+        <!-- Pantallas públicas de portería (sin login). "Validar ingreso" y "Visitantes" (registro de
+             visitas) solo se muestran si NO hay sesión de administrador: eso lo hace portería. -->
+        <a *ngIf="!authService.estaAutenticado()" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">Validar ingreso</a>
+        <a *ngIf="!authService.estaAutenticado()" routerLink="/visitas" routerLinkActive="active">Visitantes</a>
         <a routerLink="/historial" routerLinkActive="active">Historial</a>
         <a routerLink="/historial-visitas" routerLinkActive="active">Historial visitas</a>
 

@@ -45,7 +45,7 @@ import { AuthService } from '../../services/auth.service';
       <p class="ayuda">
         El ARL se activa con el botón de cada concesionario: mientras esté vigente, todos sus empleados activos
         pueden ingresar. Se desactiva sola el día límite de pago (según los dos últimos dígitos del NIT y el
-        calendario de días hábiles de Colombia, donde el sábado cuenta como día hábil); ese día hay que volver a activarla.
+        calendario de días hábiles de Colombia); ese día hay que volver a activarla.
       </p>
       <table>
         <thead>
